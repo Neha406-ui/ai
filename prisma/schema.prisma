@@ -1,0 +1,124 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  
+  username      String?   @unique
+  avatar        String?
+  totalScore    Int       @default(0)
+  gamesPlayed   Int       @default(0)
+  correctAnswers Int      @default(0)
+  createdAt     DateTime  @default(now())
+
+  accounts      Account[]
+  sessions      Session[]
+  gamePlayers   GamePlayer[]
+  answers       Answer[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum QuestionType {
+  IMAGE
+  TEXT
+  CODE
+  AUDIO
+  ART
+}
+
+enum AnswerType {
+  HUMAN
+  AI
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  type        QuestionType
+  contentUrl  String?
+  contentText String?      @db.Text
+  answer      AnswerType
+  explanation String?      @db.Text
+  difficulty  Int          @default(1)
+  category    String?
+  createdAt   DateTime     @default(now())
+
+  answers     Answer[]
+}
+
+model Game {
+  id           String       @id @default(cuid())
+  roomCode     String       @unique
+  status       String       // "WAITING", "IN_PROGRESS", "COMPLETED"
+  maxPlayers   Int          @default(4)
+  currentRound Int          @default(0)
+  createdAt    DateTime     @default(now())
+
+  gamePlayers  GamePlayer[]
+}
+
+model GamePlayer {
+  id       String @id @default(cuid())
+  gameId   String
+  userId   String
+  score    Int    @default(0)
+  streak   Int    @default(0)
+
+  game     Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Answer {
+  id           String   @id @default(cuid())
+  userId       String
+  questionId   String
+  guess        String
+  correct      Boolean
+  pointsEarned Int      @default(0)
+  responseTime Int      // in milliseconds
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
